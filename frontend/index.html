@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini Streaming RAG App</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --bg: #f8fafc;
+            --bg-card: #ffffff;
+            --border: #e2e8f0;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text-main);
+            margin: 0;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 2rem;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+
+        h1 { margin: 0 0 0.5rem; }
+        p.subtitle { color: var(--text-muted); margin: 0; }
+
+        /* Upload Zone */
+        .upload-zone {
+            border: 2px dashed var(--border);
+            border-radius: 8px;
+            padding: 2rem;
+            text-align: center;
+            margin-bottom: 2rem;
+            transition: border-color 0.2s;
+            background: #f1f5f9;
+        }
+        .upload-zone.dragover {
+            border-color: var(--primary);
+            background: #e0f2fe;
+        }
+        .upload-zone input[type="file"] {
+            display: none;
+        }
+        .upload-zone label {
+            cursor: pointer;
+            color: var(--primary);
+            font-weight: 600;
+            text-decoration: underline;
+        }
+        .upload-btn {
+            margin-top: 1rem;
+            padding: 0.5rem 1rem;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .upload-btn:disabled { background: var(--text-muted); cursor: not-allowed; }
+        #upload-status {
+            margin-top: 0.5rem;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        /* Question Input */
+        .question-zone {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+        .question-zone input {
+            flex: 1;
+            padding: 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 1rem;
+        }
+        .ask-btn {
+            padding: 0.75rem 1.5rem;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .ask-btn:disabled { background: var(--text-muted); cursor: not-allowed; }
+
+        /* Status Bar */
+        .status-bar {
+            background: #e2e8f0;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            margin-bottom: 1rem;
+            font-size: 0.9rem;
+            color: var(--text-main);
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* Answer Box */
+        .answer-box {
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 1rem;
+            min-height: 100px;
+            white-space: pre-wrap;
+            line-height: 1.6;
+            margin-bottom: 1rem;
+        }
+
+        /* Sources Section */
+        .sources-section {
+            display: none; /* hidden by default */
+            border-top: 1px solid var(--border);
+            padding-top: 1rem;
+        }
+        .source-item {
+            margin-bottom: 1rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .source-header {
+            background: #f1f5f9;
+            padding: 0.5rem 1rem;
+            cursor: pointer;
+            font-weight: 600;
+            display: flex;
+            justify-content: space-between;
+        }
+        .source-body {
+            padding: 1rem;
+            display: none;
+            background: white;
+            font-size: 0.9rem;
+            white-space: pre-wrap;
+        }
+        .source-item.open .source-body {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Mini Streaming RAG App</h1>
+        <p class="subtitle">Upload a document, ask questions, and watch the answer stream instantly.</p>
+    </header>
+
+    <div class="upload-zone" id="drop-zone">
+        <p>Drag and drop a PDF or TXT file here, or <label for="file-upload">browse</label></p>
+        <input type="file" id="file-upload" accept=".pdf,.txt">
+        <div id="selected-file">No file selected</div>
+        <button class="upload-btn" id="upload-btn" onclick="uploadFile()" disabled>Upload Document</button>
+        <div id="upload-status"></div>
+    </div>
+
+    <div class="question-zone">
+        <input type="text" id="question-input" placeholder="Ask a question about your document..." disabled>
+        <button class="ask-btn" id="ask-btn" onclick="askQuestion()" disabled>Ask</button>
+    </div>
+
+    <div class="status-bar" id="status-bar">
+        Status: Ready — Waiting for document upload
+    </div>
+
+    <div class="answer-box" id="answer-box">Your answer will stream here...</div>
+
+    <div class="sources-section" id="sources-section">
+        <h3>Sources used</h3>
+        <div id="sources-list"></div>
+    </div>
+</div>
+
+<script>
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('file-upload');
+    const selectedFileText = document.getElementById('selected-file');
+    const uploadBtn = document.getElementById('upload-btn');
+    const uploadStatus = document.getElementById('upload-status');
+    const questionInput = document.getElementById('question-input');
+    const askBtn = document.getElementById('ask-btn');
+    const statusBar = document.getElementById('status-bar');
+    const answerBox = document.getElementById('answer-box');
+    const sourcesSection = document.getElementById('sources-section');
+    const sourcesList = document.getElementById('sources-list');
+
+    let isDocumentReady = false;
+    let currentEventSource = null;
+
+    // --- Drag and drop handling ---
+    dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('dragover');
+    });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('dragover');
+        if (e.dataTransfer.files.length) {
+            fileInput.files = e.dataTransfer.files;
+            handleFileSelect();
+        }
+    });
+
+    fileInput.addEventListener('change', handleFileSelect);
+
+    /**
+     * Updates UI when a file is selected via input or drop.
+     */
+    function handleFileSelect() {
+        if (fileInput.files.length > 0) {
+            selectedFileText.textContent = `Selected: ${fileInput.files[0].name}`;
+            uploadBtn.disabled = false;
+        }
+    }
+
+    /**
+     * Updates the status bar text. Conforms to Feature 3 requirements.
+     * @param {string} message - The message to display.
+     */
+    function updateStatus(message) {
+        statusBar.textContent = `Status: ${message}`;
+    }
+
+    /**
+     * Appends a token string to the answer div. 
+     * @param {string} text - The raw LLM token text to output.
+     */
+    function appendToken(text) {
+        // If it's the very first token, clear the placeholder text
+        if (answerBox.textContent === 'Your answer will stream here...') {
+            answerBox.textContent = '';
+        }
+        answerBox.textContent += text;
+    }
+
+    /**
+     * Orchestrates rendering the source chunks as collapsible DOM nodes.
+     * @param {Array} sources - Array of source objects {chunk, text}
+     */
+    function renderSources(sources) {
+        sourcesSection.style.display = 'block';
+        sourcesList.innerHTML = '';
+        
+        sources.forEach(source => {
+            const item = document.createElement('div');
+            item.className = 'source-item';
+            
+            const header = document.createElement('div');
+            header.className = 'source-header';
+            
+            // Show chunk number and preview slice (first 100 chars approx)
+            const previewText = source.text.slice(0, 100).replace(/\n/g, ' ') + '...';
+            header.innerHTML = `<span>Chunk ${source.chunk}</span> <span>${previewText} ▾</span>`;
+            
+            const body = document.createElement('div');
+            body.className = 'source-body';
+            body.textContent = source.text;
+            
+            header.onclick = () => item.classList.toggle('open');
+            
+            item.appendChild(header);
+            item.appendChild(body);
+            sourcesList.appendChild(item);
+        });
+    }
+
+    /**
+     * POSTs file to backend, handles indexing process loading state and errors.
+     */
+    async function uploadFile() {
+        const file = fileInput.files[0];
+        if (!file) return;
+
+        const formData = new FormData();
+        formData.append("file", file);
+
+        uploadBtn.disabled = true;
+        uploadStatus.textContent = "Uploading and indexing document... please wait.";
+        updateStatus("Processing document...");
+
+        try {
+            const response = await fetch("/upload", {
+                method: "POST",
+                body: formData
+            });
+
+            if (!response.ok) {
+                const err = await response.json();
+                throw new Error(err.detail || "Upload failed");
+            }
+
+            const data = await response.json();
+            uploadStatus.textContent = `Success! Indexed ${data.chunk_count} chunks (${data.word_count} words).`;
+            uploadStatus.style.color = "green";
+            updateStatus("Ready");
+            
+            // Enable question UI
+            isDocumentReady = true;
+            questionInput.disabled = false;
+            askBtn.disabled = false;
+        } catch (error) {
+            uploadStatus.textContent = `Error: ${error.message}`;
+            uploadStatus.style.color = "red";
+            updateStatus("Ready — Waiting for document upload");
+            uploadBtn.disabled = false;
+        }
+    }
+
+    /**
+     * Opens an EventSource SSE connection to the backend, binds streaming events,
+     * and manages UI state (answer reset, sources reset).
+     */
+    function askQuestion() {
+        if (!isDocumentReady) {
+            alert("Please upload a document first.");
+            return;
+        }
+
+        const query = questionInput.value.trim();
+        if (!query) return;
+
+        // Reset UI for new answer
+        answerBox.textContent = 'Your answer will stream here...';
+        sourcesSection.style.display = 'none';
+        sourcesList.innerHTML = '';
+        askBtn.disabled = true;
+        questionInput.disabled = true;
+
+        // If an old stream is still strangely active, close it
+        if (currentEventSource) {
+            currentEventSource.close();
+        }
+
+        // Initialize EventSource pointing to our streaming API passing the query
+        const encodedQuery = encodeURIComponent(query);
+        const source = new EventSource(`/ask?q=${encodedQuery}`);
+        currentEventSource = source;
+
+        // Listen for the different custom events yielded by our backend 
+        
+        source.addEventListener('status', (e) => {
+            const data = JSON.parse(e.data);
+            updateStatus(data.message);
+        });
+
+        source.addEventListener('token', (e) => {
+            const data = JSON.parse(e.data);
+            appendToken(data.text);
+        });
+
+        source.addEventListener('done', (e) => {
+            const data = JSON.parse(e.data);
+            updateStatus('Done');
+            
+            if (data.sources && data.sources.length > 0) {
+                renderSources(data.sources);
+            }
+            
+            // Cleanup and restore UI
+            source.close();
+            currentEventSource = null;
+            askBtn.disabled = false;
+            questionInput.disabled = false;
+        });
+
+        source.addEventListener('error', (e) => {
+            // Attempt to parse explicit backend error if available
+            try {
+                const data = JSON.parse(e.data);
+                if (data.message) {
+                    appendToken(`\n\n[Error: ${data.message}]`);
+                    updateStatus('Done');
+                }
+            } catch (err) {
+                // Generic disconnected EventSource error
+                updateStatus('Done');
+            }
+            source.close();
+            currentEventSource = null;
+            askBtn.disabled = false;
+            questionInput.disabled = false;
+        });
+    }
+
+    // Allow Enter key to trigger 'ask'
+    questionInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter' && !askBtn.disabled) {
+            askQuestion();
+        }
+    });
+
+</script>
+
+</body>
+</html>

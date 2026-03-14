@@ -1,0 +1,11 @@
+.env
+uploads/
+__pycache__/
+*.pyc
+*.faiss
+.DS_Store
+venv/
+env/
+*.egg-info/
+dist/
+node_modules/
